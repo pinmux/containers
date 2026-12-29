@@ -13,7 +13,9 @@ from.
 
 ## Status
 
-Planning. No images yet.
+Early work. Not published yet.
+
+- [embedded-linux, Debian trixie](images/embedded-linux/debian-trixie/README.md)
 
 ## License
 
