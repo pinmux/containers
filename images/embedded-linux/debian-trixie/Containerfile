@@ -28,9 +28,7 @@ RUN apt-get update \
 		gcc \
 		gcc-aarch64-linux-gnu \
 		gcc-arm-linux-gnueabihf \
-		gcc-arm-none-eabi \
 		gcc-riscv64-linux-gnu \
-		gcc-riscv64-unknown-elf \
 		gdisk \
 		git \
 		git-email \
