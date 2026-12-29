@@ -1,0 +1,97 @@
+name: containers
+
+on:
+  schedule:
+    - cron: "31 10 * * *"
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths: ["images/**", ".github/workflows/containers.yml"]
+  pull_request:
+    paths: ["images/**", ".github/workflows/containers.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # An explicit bash adds -o pipefail.
+    shell: bash
+
+jobs:
+  build:
+    name: ${{ matrix.type }}:${{ matrix.distro }}
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - type: embedded-linux
+            distro: debian-trixie
+    env:
+      IMAGE: ${{ matrix.type }}:${{ matrix.distro }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build
+        run: |
+          podman build --pull --no-cache \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$IMAGE" "images/${{ matrix.type }}/${{ matrix.distro }}"
+
+      - name: Show size and free disk space
+        run: |
+          podman images
+          df -h
+
+      - name: Publish
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | podman login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          remote="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/$IMAGE"
+          # Push the dated tag first, so the moving tag never points to an
+          # image that has no dated tag.
+          podman push "$IMAGE" "$remote-$(date -u +%Y%m%d)"
+          podman push "$IMAGE" "$remote"
+
+  cleanup:
+    name: cleanup ${{ matrix.type }}
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-26.04
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        type: [embedded-linux]
+    steps:
+      - name: Delete versions older than 30 days
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSIONS: /orgs/${{ github.repository_owner }}/packages/container/${{ matrix.type }}/versions
+        run: |
+          cutoff=$(date -u -d '30 days ago' +%Y-%m-%d)
+          # Delete an old version only if all of its tags are dated. This keeps
+          # the moving tags, even when no build has passed for 30 days.
+          # Untagged versions are also deleted. A multi-arch image needs its
+          # untagged versions, so change this before you add an architecture.
+          ids=$(gh api --paginate "$VERSIONS" | jq -r --arg cutoff "$cutoff" '
+            .[]
+            | select(.created_at[:10] < $cutoff)
+            | select(all(.metadata.container.tags[]; test("-[0-9]{8}$")))
+            | .id')
+          for id in $ids; do
+            gh api --method DELETE "$VERSIONS/$id"
+          done

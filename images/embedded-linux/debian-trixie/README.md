@@ -2,6 +2,18 @@
 
 Tools for Yocto, U-Boot, and Linux kernel development. x86_64 only.
 
+## Pull
+
+```sh
+podman pull ghcr.io/pinmux/embedded-linux:debian-trixie
+```
+
+The image is rebuilt daily. Dated tags, such as `debian-trixie-20261229`, are
+kept for 30 days.
+
+To run the pulled image, use its `ghcr.io` name in the run command below. Add
+`--pull=newer` to get the latest daily build.
+
 ## Build
 
 From this directory, with `podman` installed:
