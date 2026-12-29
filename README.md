@@ -13,9 +13,10 @@ from.
 
 ## Status
 
-Early work. Not published yet.
+Early work. These images are rebuilt and published daily:
 
-- [embedded-linux, Debian trixie](images/embedded-linux/debian-trixie/README.md)
+- [embedded-linux, Debian trixie](images/embedded-linux/debian-trixie/README.md):
+  `ghcr.io/pinmux/embedded-linux:debian-trixie`
 
 ## License
 
